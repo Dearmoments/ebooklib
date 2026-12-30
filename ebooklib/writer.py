@@ -573,6 +573,12 @@ class EpubWriter:
                 self.out.writestr(self.zipinfo(item.file_name), item.get_content())
 
     def write(self) -> None:
+        # Allow filenames to be assigned after construction, but check before opening
+        # the archive so a missing chapter name cannot truncate an existing book.
+        for item in self.book.get_items():
+            if isinstance(item, EpubHtml) and not item.file_name:
+                raise ValueError(f"EpubHtml item {item.get_id()!r} requires a file_name")
+
         # zipfile stubs expect IO[bytes], but any object with write/seek/tell works
         target = cast("str | os.PathLike[str] | IO[bytes]", self.file_name)
         self.out = zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=self.options["compresslevel"])

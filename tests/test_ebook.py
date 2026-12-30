@@ -175,6 +175,35 @@ class TestEbook:
 
         assert epub.write_epub(FakeFile(), book, {"raise_exceptions": False}) is False
 
+    @pytest.mark.parametrize("in_toc", [True, False])
+    def test_missing_chapter_file_name_preserves_output(self, tmp_path, in_toc):
+        book = self._create_basic_book()
+        chapter = epub.EpubHtml(uid="intro", title="Introduction", content="<p>Welcome</p>")
+        book.add_item(chapter)
+        book.spine.append(chapter)
+        if in_toc:
+            book.toc = [chapter]
+
+        target = tmp_path / "book.epub"
+        target.write_bytes(b"original")
+        with pytest.raises(ValueError, match="intro.*file_name"):
+            epub.write_epub(target, book, {"raise_exceptions": True})
+        assert target.read_bytes() == b"original"
+        assert epub.write_epub(target, book, {"raise_exceptions": False}) is False
+        assert target.read_bytes() == b"original"
+
+    def test_chapter_file_name_assigned_after_construction(self, tmp_path):
+        book = self._create_basic_book()
+        chapter = epub.EpubHtml(title="Introduction", content="<p>Welcome</p>")
+        chapter.file_name = "intro.xhtml"
+        book.add_item(chapter)
+        book.spine.append(chapter)
+
+        target = tmp_path / "book.epub"
+        assert epub.write_epub(target, book, {"raise_exceptions": True})
+        with zipfile.ZipFile(target) as archive:
+            assert b"Welcome" in archive.read("EPUB/intro.xhtml")
+
     def test_basic_file_save_options(self, session_temp_dir):
         book = self._create_basic_book()
         book.guide = [{"href": "test.xhtml", "title": "Introduction", "type": "bodymatter"}]
